@@ -1,0 +1,17 @@
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    {
+      "tag": "slowdns-in",
+      "port": 5300,
+      "listen": "127.0.0.1",
+      "protocol": "dokodemo-door",
+      "settings": {
+        "address": "127.0.0.1",
+        "port": 22,
+        "network": "tcp,udp"
+      }
+    }
+  ],
+  "outbounds": [{ "protocol": "freedom" }]
+}

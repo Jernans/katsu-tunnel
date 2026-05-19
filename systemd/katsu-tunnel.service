@@ -1,0 +1,29 @@
+[Unit]
+Description=KatsuTunnel VPN Management
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/katsu-tunnel
+ExecStart=/usr/local/bin/katsu-tunnel serve --config /etc/katsu-tunnel/config.toml
+Restart=always
+RestartSec=5
+LimitNOFILE=1048576
+LimitNPROC=65536
+
+# Security
+NoNewPrivileges=no
+PrivateTmp=false
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=katsu-tunnel
+
+# Env
+Environment="RUST_LOG=katsu_tunnel=info"
+
+[Install]
+WantedBy=multi-user.target

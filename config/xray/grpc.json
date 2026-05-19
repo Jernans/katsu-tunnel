@@ -1,0 +1,42 @@
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    {
+      "tag": "vmess-grpc",
+      "port": 10011,
+      "listen": "127.0.0.1",
+      "protocol": "vmess",
+      "settings": { "clients": [], "disableInsecureEncryption": true },
+      "streamSettings": { "network": "grpc", "security": "none", "grpcSettings": { "serviceName": "vmess-grpc" } }
+    },
+    {
+      "tag": "vless-grpc",
+      "port": 10012,
+      "listen": "127.0.0.1",
+      "protocol": "vless",
+      "settings": { "clients": [], "decryption": "none" },
+      "streamSettings": { "network": "grpc", "security": "none", "grpcSettings": { "serviceName": "vless-grpc" } }
+    },
+    {
+      "tag": "trojan-grpc",
+      "port": 10013,
+      "listen": "127.0.0.1",
+      "protocol": "trojan",
+      "settings": { "clients": [] },
+      "streamSettings": { "network": "grpc", "security": "none", "grpcSettings": { "serviceName": "trojan-grpc" } }
+    },
+    {
+      "tag": "ss-grpc",
+      "port": 10014,
+      "listen": "127.0.0.1",
+      "protocol": "shadowsocks",
+      "settings": {
+        "clients": [],
+        "method": "aes-256-gcm",
+        "network": "tcp,udp"
+      },
+      "streamSettings": { "network": "grpc", "security": "none", "grpcSettings": { "serviceName": "ss-grpc" } }
+    }
+  ],
+  "outbounds": [{ "protocol": "freedom" }]
+}

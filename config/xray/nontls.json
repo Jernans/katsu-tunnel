@@ -1,0 +1,23 @@
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    {
+      "tag": "vmess-nontls",
+      "port": 10021,
+      "listen": "0.0.0.0",
+      "protocol": "vmess",
+      "settings": { "clients": [], "disableInsecureEncryption": false },
+      "streamSettings": { "network": "ws", "security": "none", "wsSettings": { "path": "/vmess-nontls" } },
+      "sniffing": { "enabled": true, "destOverride": ["http","tls"] }
+    },
+    {
+      "tag": "vless-nontls",
+      "port": 10022,
+      "listen": "0.0.0.0",
+      "protocol": "vless",
+      "settings": { "clients": [], "decryption": "none" },
+      "streamSettings": { "network": "ws", "security": "none", "wsSettings": { "path": "/vless-nontls" } }
+    }
+  ],
+  "outbounds": [{ "protocol": "freedom" }]
+}
