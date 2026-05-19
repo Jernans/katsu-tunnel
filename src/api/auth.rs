@@ -12,11 +12,11 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use crate::api::AppState;
-use crate::error::{AppError, ApiResult};
+use crate::error::{ApiResult, AppError};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Claims {
-    pub sub: String,    // token name
+    pub sub: String, // token name
     pub role: String,
     pub iat: i64,
     pub exp: i64,
@@ -24,7 +24,7 @@ pub struct Claims {
 
 #[derive(Debug, Deserialize)]
 pub struct TokenRequest {
-    pub token: String,  // raw API token
+    pub token: String, // raw API token
 }
 
 #[derive(Debug, Serialize)]

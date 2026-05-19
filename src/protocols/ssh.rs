@@ -12,12 +12,7 @@ pub async fn create_user(username: &str, password: &str, expire_days: i64) -> Re
 
     // useradd
     let status = Command::new("useradd")
-        .args([
-            "-e", &expire_date,
-            "-s", "/bin/false",
-            "-M",
-            username,
-        ])
+        .args(["-e", &expire_date, "-s", "/bin/false", "-M", username])
         .status()
         .await?;
 
@@ -81,9 +76,7 @@ pub async fn unlock_user(username: &str) -> Result<()> {
 }
 
 pub async fn list_logged_in(username: &str) -> Result<Vec<String>> {
-    let output = Command::new("who")
-        .output()
-        .await?;
+    let output = Command::new("who").output().await?;
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let ips: Vec<String> = stdout

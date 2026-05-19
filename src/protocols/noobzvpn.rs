@@ -1,6 +1,5 @@
 /// NoobzVPN protocol handler
 /// NoobzVPN uses a simple TCP proxy with username/password auth
-
 use anyhow::Result;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -13,7 +12,8 @@ use crate::db::queries;
 use crate::tracker::{SessionEntry, SessionTracker};
 use crate::utils::crypto::generate_session_id;
 
-const NOOBZ_BANNER: &[u8] = b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
+const NOOBZ_BANNER: &[u8] =
+    b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n";
 
 pub async fn run_server(state: Arc<AppState>) -> Result<()> {
     let addr = format!("0.0.0.0:{}", state.config.noobzvpn_port);
@@ -87,7 +87,9 @@ async fn handle_client(mut stream: TcpStream, ip: String, state: Arc<AppState>) 
     };
 
     state.tracker.insert(session_id.clone(), entry);
-    queries::create_session(&state.pool, acc.id, &session_id, "noobz", None, &ip, None).await.ok();
+    queries::create_session(&state.pool, acc.id, &session_id, "noobz", None, &ip, None)
+        .await
+        .ok();
 
     info!("NoobzVPN: {} connected from {}", username, ip);
 
@@ -119,7 +121,9 @@ async fn handle_client(mut stream: TcpStream, ip: String, state: Arc<AppState>) 
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
                     tracker.add_bandwidth(&sid_for_bw, 0, n as i64);
-                    if client_tx.write_all(&buf[..n]).await.is_err() { break; }
+                    if client_tx.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
                 }
             }
         }
@@ -148,7 +152,9 @@ async fn handle_client(mut stream: TcpStream, ip: String, state: Arc<AppState>) 
     tokio::select! { _ = t1 => {} _ = t2 => {} }
 
     state.tracker.remove(&session_id);
-    queries::close_session(&state.pool, &session_id, 0, 0).await.ok();
+    queries::close_session(&state.pool, &session_id, 0, 0)
+        .await
+        .ok();
     info!("NoobzVPN: {} disconnected", username);
 
     Ok(())

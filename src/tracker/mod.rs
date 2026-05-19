@@ -1,6 +1,6 @@
 use dashmap::DashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::Arc;
 use tokio::sync::broadcast;
 
 /// In-memory session entry for realtime tracking
@@ -72,9 +72,7 @@ impl SessionTracker {
             .filter(|e| e.value().account_id == account_id && e.value().is_alive())
             .map(|e| {
                 // Safe to transmute lifetime since we hold the ref
-                unsafe {
-                    std::mem::transmute::<&str, &str>(e.value().ip_address.as_str())
-                }
+                unsafe { std::mem::transmute::<&str, &str>(e.value().ip_address.as_str()) }
             })
             .collect();
         ips.len()
@@ -82,7 +80,9 @@ impl SessionTracker {
 
     /// Send kill signal for a session
     pub fn kill_session(&self, session_id: &str) {
-        let _ = self.kill_tx.send(KillSignal { session_id: session_id.to_string() });
+        let _ = self.kill_tx.send(KillSignal {
+            session_id: session_id.to_string(),
+        });
     }
 
     /// Kill all sessions for an account

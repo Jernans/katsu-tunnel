@@ -1,7 +1,6 @@
 /// Shadowsocks management helper
 /// Shadowsocks-rust is used as the backend process.
 /// This module handles config generation and multi-user password management.
-
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -28,7 +27,10 @@ struct SsUser {
     password: String,
 }
 
-pub async fn generate_config(config: &AppConfig, passwords: Vec<(String, String)>) -> Result<String> {
+pub async fn generate_config(
+    config: &AppConfig,
+    passwords: Vec<(String, String)>,
+) -> Result<String> {
     let users: Vec<SsUser> = passwords
         .into_iter()
         .map(|(name, password)| SsUser { name, password })

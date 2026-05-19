@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use crate::api::AppState;
 use crate::db::{models::*, queries};
-use crate::error::{AppError, ApiResult};
+use crate::error::{ApiResult, AppError};
 use tracing::warn;
 
 fn ok<T: serde::Serialize>(data: T) -> Json<Value> {
@@ -80,16 +80,23 @@ pub async fn create(
 
     if let Err(e) = sync_xray_add(&state, &acc).await {
         let _ = queries::delete_account(&state.pool, acc.id).await;
-        return Err(AppError::Internal(anyhow::anyhow!("Failed to sync Xray config: {e}")));
+        return Err(AppError::Internal(anyhow::anyhow!(
+            "Failed to sync Xray config: {e}"
+        )));
     }
 
     // Fire webhook
-    state.fire_event("account.created", json!({
-        "id": acc.id,
-        "username": acc.username,
-        "protocol": acc.protocol,
-        "expired_at": acc.expired_at
-    })).await;
+    state
+        .fire_event(
+            "account.created",
+            json!({
+                "id": acc.id,
+                "username": acc.username,
+                "protocol": acc.protocol,
+                "expired_at": acc.expired_at
+            }),
+        )
+        .await;
 
     // Build connection info response
     let info = build_connection_info(&acc, &state);
@@ -152,16 +159,26 @@ pub async fn update(
     Json(req): Json<UpdateAccountRequest>,
 ) -> ApiResult<Json<Value>> {
     let acc = queries::update_account(&state.pool, id, &req).await?;
-    if req.status.as_deref() == Some("locked") || req.status.as_deref() == Some("expired") || req.status.as_deref() == Some("suspended") {
+    if req.status.as_deref() == Some("locked")
+        || req.status.as_deref() == Some("expired")
+        || req.status.as_deref() == Some("suspended")
+    {
         if let Err(e) = sync_xray_remove(&state, &acc).await {
             warn!("Failed to remove locked/expired account from Xray: {e}");
         }
     } else if req.status.as_deref() == Some("active") {
         if let Err(e) = sync_xray_add(&state, &acc).await {
-            return Err(AppError::Internal(anyhow::anyhow!("Failed to sync Xray config: {e}")));
+            return Err(AppError::Internal(anyhow::anyhow!(
+                "Failed to sync Xray config: {e}"
+            )));
         }
     }
-    state.fire_event("account.updated", json!({ "id": acc.id, "username": acc.username })).await;
+    state
+        .fire_event(
+            "account.updated",
+            json!({ "id": acc.id, "username": acc.username }),
+        )
+        .await;
     Ok(ok(acc))
 }
 
@@ -178,7 +195,12 @@ pub async fn remove(
         warn!("Failed to remove account from Xray before DB delete: {e}");
     }
     queries::delete_account(&state.pool, id).await?;
-    state.fire_event("account.deleted", json!({ "id": id, "username": acc.username })).await;
+    state
+        .fire_event(
+            "account.deleted",
+            json!({ "id": id, "username": acc.username }),
+        )
+        .await;
     Ok(ok_msg("Account deleted"))
 }
 
@@ -192,12 +214,17 @@ pub async fn extend(
         return Err(AppError::BadRequest("days must be >= 1".into()));
     }
     let acc = queries::extend_account(&state.pool, id, req.days).await?;
-    state.fire_event("account.extended", json!({
-        "id": acc.id,
-        "username": acc.username,
-        "expired_at": acc.expired_at,
-        "added_days": req.days
-    })).await;
+    state
+        .fire_event(
+            "account.extended",
+            json!({
+                "id": acc.id,
+                "username": acc.username,
+                "expired_at": acc.expired_at,
+                "added_days": req.days
+            }),
+        )
+        .await;
     Ok(ok(acc))
 }
 
@@ -217,7 +244,9 @@ pub async fn lock(
 ) -> ApiResult<Json<Value>> {
     let acc = queries::get_account_by_id(&state.pool, id).await?;
     queries::update_account_status(&state.pool, id, "locked").await?;
-    if let Err(e) = sync_xray_remove(&state, &acc).await { warn!("Failed to remove locked account from Xray: {e}"); }
+    if let Err(e) = sync_xray_remove(&state, &acc).await {
+        warn!("Failed to remove locked account from Xray: {e}");
+    }
     state.tracker.kill_account_sessions(id);
     queries::kill_all_sessions_for_account(&state.pool, id).await?;
     Ok(ok_msg("Account locked and sessions killed"))
@@ -231,7 +260,9 @@ pub async fn unlock(
     queries::update_account_status(&state.pool, id, "active").await?;
     let acc = queries::get_account_by_id(&state.pool, id).await?;
     if let Err(e) = sync_xray_add(&state, &acc).await {
-        return Err(AppError::Internal(anyhow::anyhow!("Failed to sync Xray config: {e}")));
+        return Err(AppError::Internal(anyhow::anyhow!(
+            "Failed to sync Xray config: {e}"
+        )));
     }
     Ok(ok_msg("Account unlocked"))
 }
@@ -249,12 +280,13 @@ pub async fn kick(
     })))
 }
 
-
 fn validate_protocol_transport(protocol: &str, transport: Option<&str>) -> ApiResult<()> {
     const PROTOCOLS: &[&str] = &["ssh", "vmess", "vless", "trojan", "ss", "noobz", "udpzivpn"];
     const TRANSPORTS: &[&str] = &["ws", "grpc", "nontls", "upgrade", "xhttp", "tcp"];
     if !PROTOCOLS.contains(&protocol) {
-        return Err(AppError::BadRequest(format!("Unsupported protocol: {protocol}")));
+        return Err(AppError::BadRequest(format!(
+            "Unsupported protocol: {protocol}"
+        )));
     }
     if let Some(t) = transport {
         if !TRANSPORTS.contains(&t) {
@@ -274,10 +306,14 @@ async fn sync_xray_add(state: &AppState, acc: &crate::db::models::Account) -> an
     }
     let transport = acc.transport.as_deref().unwrap_or("ws");
     let xray = crate::protocols::xray::XrayManager::new(&state.config);
-    xray.add_user(transport, &acc.protocol, &acc.uuid, &acc.username).await
+    xray.add_user(transport, &acc.protocol, &acc.uuid, &acc.username)
+        .await
 }
 
-async fn sync_xray_remove(state: &AppState, acc: &crate::db::models::Account) -> anyhow::Result<()> {
+async fn sync_xray_remove(
+    state: &AppState,
+    acc: &crate::db::models::Account,
+) -> anyhow::Result<()> {
     if !is_xray_account(acc) {
         return Ok(());
     }
@@ -356,6 +392,6 @@ fn build_connection_info(acc: &crate::db::models::Account, state: &AppState) -> 
             "port": cfg.udpzivpn_port,
             "username": acc.username
         }),
-        _ => json!({ "type": acc.protocol })
+        _ => json!({ "type": acc.protocol }),
     }
 }

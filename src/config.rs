@@ -42,7 +42,7 @@ pub struct AppConfig {
     pub xray_binary: String,
 
     // Behaviour
-    pub quota_lock_action: String,       // lock | disconnect
+    pub quota_lock_action: String, // lock | disconnect
     pub expire_check_interval_secs: u64,
     pub session_cleanup_secs: u64,
     pub bw_flush_interval_secs: u64,
@@ -96,10 +96,9 @@ impl AppConfig {
             tracing::warn!("Config file not found at {path}, using defaults");
             return Ok(Self::default());
         }
-        let content = fs::read_to_string(path)
-            .with_context(|| format!("Failed to read config: {path}"))?;
-        toml::from_str(&content)
-            .with_context(|| format!("Failed to parse config: {path}"))
+        let content =
+            fs::read_to_string(path).with_context(|| format!("Failed to read config: {path}"))?;
+        toml::from_str(&content).with_context(|| format!("Failed to parse config: {path}"))
     }
 
     pub fn example_toml() -> String {

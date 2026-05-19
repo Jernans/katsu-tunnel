@@ -1,8 +1,7 @@
 /// Telegram Bot for KatsuTunnel
 /// Commands: /start /status /adduser /deluser /listuser /extend /kick /help
-
 use std::sync::Arc;
-use tracing::{info, warn, error};
+use tracing::{error, info, warn};
 
 use crate::api::AppState;
 use crate::db::{models::*, queries};
@@ -37,7 +36,9 @@ pub async fn run_bot(state: Arc<AppState>) {
 
                         if let Some(text) = msg.text {
                             let response = handle_command(&text, &state).await;
-                            send_message(&state.http_client, &token, &chat_id, &response).await.ok();
+                            send_message(&state.http_client, &token, &chat_id, &response)
+                                .await
+                                .ok();
                         }
                     }
                 }
@@ -53,7 +54,9 @@ pub async fn run_bot(state: Arc<AppState>) {
 
 async fn handle_command(text: &str, state: &AppState) -> String {
     let parts: Vec<&str> = text.split_whitespace().collect();
-    if parts.is_empty() { return "?".into(); }
+    if parts.is_empty() {
+        return "?".into();
+    }
 
     match parts[0] {
         "/start" | "/help" => help_text(),
@@ -85,7 +88,9 @@ async fn handle_command(text: &str, state: &AppState) -> String {
         }
 
         "/deluser" => {
-            if parts.len() < 2 { return "Usage: /deluser <username>".into(); }
+            if parts.len() < 2 {
+                return "Usage: /deluser <username>".into();
+            }
             match queries::get_account_by_username(&state.pool, parts[1]).await {
                 Ok(acc) => {
                     state.tracker.kill_account_sessions(acc.id);
@@ -98,28 +103,34 @@ async fn handle_command(text: &str, state: &AppState) -> String {
 
         "/extend" => {
             // /extend <username> <days>
-            if parts.len() < 3 { return "Usage: /extend <username> <days>".into(); }
+            if parts.len() < 3 {
+                return "Usage: /extend <username> <days>".into();
+            }
             let days: i64 = parts[2].parse().unwrap_or(0);
-            if days < 1 { return "❌ Days must be >= 1".into(); }
+            if days < 1 {
+                return "❌ Days must be >= 1".into();
+            }
             match queries::get_account_by_username(&state.pool, parts[1]).await {
-                Ok(acc) => {
-                    match queries::extend_account(&state.pool, acc.id, days).await {
-                        Ok(updated) => format!(
-                            "✅ Extended `{}` by {}d\n📅 New expiry: {}",
-                            updated.username, days, updated.expired_at
-                        ),
-                        Err(e) => format!("❌ {e}"),
-                    }
-                }
+                Ok(acc) => match queries::extend_account(&state.pool, acc.id, days).await {
+                    Ok(updated) => format!(
+                        "✅ Extended `{}` by {}d\n📅 New expiry: {}",
+                        updated.username, days, updated.expired_at
+                    ),
+                    Err(e) => format!("❌ {e}"),
+                },
                 Err(_) => format!("❌ User `{}` not found", parts[1]),
             }
         }
 
         "/kick" => {
-            if parts.len() < 2 { return "Usage: /kick <username>".into(); }
+            if parts.len() < 2 {
+                return "Usage: /kick <username>".into();
+            }
             match queries::get_account_by_username(&state.pool, parts[1]).await {
                 Ok(acc) => {
-                    let count = queries::kill_all_sessions_for_account(&state.pool, acc.id).await.unwrap_or(0);
+                    let count = queries::kill_all_sessions_for_account(&state.pool, acc.id)
+                        .await
+                        .unwrap_or(0);
                     state.tracker.kill_account_sessions(acc.id);
                     format!("✅ Kicked {} sessions for `{}`", count, acc.username)
                 }
@@ -128,10 +139,14 @@ async fn handle_command(text: &str, state: &AppState) -> String {
         }
 
         "/lock" => {
-            if parts.len() < 2 { return "Usage: /lock <username>".into(); }
+            if parts.len() < 2 {
+                return "Usage: /lock <username>".into();
+            }
             match queries::get_account_by_username(&state.pool, parts[1]).await {
                 Ok(acc) => {
-                    queries::update_account_status(&state.pool, acc.id, "locked").await.ok();
+                    queries::update_account_status(&state.pool, acc.id, "locked")
+                        .await
+                        .ok();
                     state.tracker.kill_account_sessions(acc.id);
                     format!("🔒 Locked `{}`", acc.username)
                 }
@@ -140,10 +155,14 @@ async fn handle_command(text: &str, state: &AppState) -> String {
         }
 
         "/unlock" => {
-            if parts.len() < 2 { return "Usage: /unlock <username>".into(); }
+            if parts.len() < 2 {
+                return "Usage: /unlock <username>".into();
+            }
             match queries::get_account_by_username(&state.pool, parts[1]).await {
                 Ok(acc) => {
-                    queries::update_account_status(&state.pool, acc.id, "active").await.ok();
+                    queries::update_account_status(&state.pool, acc.id, "active")
+                        .await
+                        .ok();
                     format!("✅ Unlocked `{}`", acc.username)
                 }
                 Err(_) => format!("❌ User not found"),
@@ -151,7 +170,9 @@ async fn handle_command(text: &str, state: &AppState) -> String {
         }
 
         "/info" => {
-            if parts.len() < 2 { return "Usage: /info <username>".into(); }
+            if parts.len() < 2 {
+                return "Usage: /info <username>".into();
+            }
             match queries::get_account_by_username(&state.pool, parts[1]).await {
                 Ok(acc) => {
                     let sessions = state.tracker.sessions_for_account(acc.id).len();
@@ -161,7 +182,11 @@ async fn handle_command(text: &str, state: &AppState) -> String {
                         acc.protocol,
                         acc.status,
                         format_bytes(acc.used_bytes),
-                        if acc.quota_bytes == 0 { "∞".into() } else { format_bytes(acc.quota_bytes) },
+                        if acc.quota_bytes == 0 {
+                            "∞".into()
+                        } else {
+                            format_bytes(acc.quota_bytes)
+                        },
                         sessions,
                         acc.expired_at
                     )
@@ -191,14 +216,25 @@ async fn handle_status(state: &AppState) -> String {
 }
 
 async fn handle_list(state: &AppState) -> String {
-    let q = PaginationQuery { page: Some(1), limit: Some(20), protocol: None, status: Some("active".into()), search: None };
+    let q = PaginationQuery {
+        page: Some(1),
+        limit: Some(20),
+        protocol: None,
+        status: Some("active".into()),
+        search: None,
+    };
     match queries::list_accounts(&state.pool, &q).await {
         Ok((accounts, total)) => {
             let mut out = format!("👥 Active accounts ({total}):\n");
             for acc in &accounts {
                 let sessions = state.tracker.sessions_for_account(acc.id).len();
-                out.push_str(&format!("• {} [{}] exp:{} sess:{}\n",
-                    acc.username, acc.protocol, &acc.expired_at[..10], sessions));
+                out.push_str(&format!(
+                    "• {} [{}] exp:{} sess:{}\n",
+                    acc.username,
+                    acc.protocol,
+                    &acc.expired_at[..10],
+                    sessions
+                ));
             }
             out
         }
@@ -217,7 +253,8 @@ fn help_text() -> String {
     /lock <username>\n\
     /unlock <username>\n\
     /info <username>\n\
-    /help — Show this".into()
+    /help — Show this"
+        .into()
 }
 
 // ─────────────────────────────────────────────
@@ -240,7 +277,11 @@ struct TgChat {
     id: i64,
 }
 
-async fn get_updates(client: &reqwest::Client, token: &str, offset: i64) -> anyhow::Result<Vec<TgUpdate>> {
+async fn get_updates(
+    client: &reqwest::Client,
+    token: &str,
+    offset: i64,
+) -> anyhow::Result<Vec<TgUpdate>> {
     let url = format!(
         "https://api.telegram.org/bot{}/getUpdates?offset={}&timeout=30",
         token, offset
@@ -254,9 +295,15 @@ async fn get_updates(client: &reqwest::Client, token: &str, offset: i64) -> anyh
     Ok(updates)
 }
 
-async fn send_message(client: &reqwest::Client, token: &str, chat_id: &str, text: &str) -> anyhow::Result<()> {
+async fn send_message(
+    client: &reqwest::Client,
+    token: &str,
+    chat_id: &str,
+    text: &str,
+) -> anyhow::Result<()> {
     let url = format!("https://api.telegram.org/bot{}/sendMessage", token);
-    client.post(&url)
+    client
+        .post(&url)
         .json(&serde_json::json!({
             "chat_id": chat_id,
             "text": text,

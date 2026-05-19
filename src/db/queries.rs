@@ -1,5 +1,5 @@
 use super::{models::*, Pool};
-use crate::error::{AppError, ApiResult};
+use crate::error::{ApiResult, AppError};
 use chrono::Utc;
 use sqlx::Row;
 use uuid::Uuid;
@@ -116,7 +116,11 @@ pub async fn update_account_status(pool: &Pool, id: i64, status: &str) -> ApiRes
     Ok(())
 }
 
-pub async fn update_account(pool: &Pool, id: i64, req: &UpdateAccountRequest) -> ApiResult<Account> {
+pub async fn update_account(
+    pool: &Pool,
+    id: i64,
+    req: &UpdateAccountRequest,
+) -> ApiResult<Account> {
     let now = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
 
     if let Some(pwd) = &req.password {
@@ -227,10 +231,12 @@ pub async fn add_used_bytes(pool: &Pool, id: i64, bytes: i64) -> ApiResult<()> {
 
 pub async fn get_expired_accounts(pool: &Pool) -> ApiResult<Vec<Account>> {
     let now = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
-    let rows = sqlx::query_as::<_, Account>("SELECT * FROM accounts WHERE status='active' AND expired_at < ?")
-        .bind(now)
-        .fetch_all(pool)
-        .await?;
+    let rows = sqlx::query_as::<_, Account>(
+        "SELECT * FROM accounts WHERE status='active' AND expired_at < ?",
+    )
+    .bind(now)
+    .fetch_all(pool)
+    .await?;
     Ok(rows)
 }
 
@@ -246,19 +252,35 @@ pub async fn get_quota_exceeded_accounts(pool: &Pool) -> ApiResult<Vec<Account>>
 pub async fn get_server_stats(pool: &Pool) -> ApiResult<ServerStats> {
     let today = Utc::now().format("%Y-%m-%d").to_string();
 
-    let total_accounts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM accounts").fetch_one(pool).await?;
-    let active_accounts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM accounts WHERE status='active'").fetch_one(pool).await?;
-    let expired_accounts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM accounts WHERE status='expired'").fetch_one(pool).await?;
-    let locked_accounts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM accounts WHERE status='locked'").fetch_one(pool).await?;
-    let active_sessions: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sessions WHERE is_active=1").fetch_one(pool).await?;
-    let total_rx_today: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(rx_bytes), 0) FROM bandwidth_log WHERE log_date=?")
-        .bind(&today)
+    let total_accounts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM accounts")
         .fetch_one(pool)
         .await?;
-    let total_tx_today: i64 = sqlx::query_scalar("SELECT COALESCE(SUM(tx_bytes), 0) FROM bandwidth_log WHERE log_date=?")
-        .bind(&today)
-        .fetch_one(pool)
-        .await?;
+    let active_accounts: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM accounts WHERE status='active'")
+            .fetch_one(pool)
+            .await?;
+    let expired_accounts: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM accounts WHERE status='expired'")
+            .fetch_one(pool)
+            .await?;
+    let locked_accounts: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM accounts WHERE status='locked'")
+            .fetch_one(pool)
+            .await?;
+    let active_sessions: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sessions WHERE is_active=1")
+            .fetch_one(pool)
+            .await?;
+    let total_rx_today: i64 =
+        sqlx::query_scalar("SELECT COALESCE(SUM(rx_bytes), 0) FROM bandwidth_log WHERE log_date=?")
+            .bind(&today)
+            .fetch_one(pool)
+            .await?;
+    let total_tx_today: i64 =
+        sqlx::query_scalar("SELECT COALESCE(SUM(tx_bytes), 0) FROM bandwidth_log WHERE log_date=?")
+            .bind(&today)
+            .fetch_one(pool)
+            .await?;
 
     Ok(ServerStats {
         total_accounts,
@@ -306,7 +328,12 @@ pub async fn close_session(pool: &Pool, session_id: &str, rx: i64, tx: i64) -> A
     Ok(())
 }
 
-pub async fn update_session_bandwidth(pool: &Pool, session_id: &str, rx: i64, tx: i64) -> ApiResult<()> {
+pub async fn update_session_bandwidth(
+    pool: &Pool,
+    session_id: &str,
+    rx: i64,
+    tx: i64,
+) -> ApiResult<()> {
     sqlx::query("UPDATE sessions SET rx_bytes=rx_bytes+?, tx_bytes=tx_bytes+?, last_seen=datetime('now') WHERE session_id=?")
         .bind(rx)
         .bind(tx)
@@ -316,11 +343,15 @@ pub async fn update_session_bandwidth(pool: &Pool, session_id: &str, rx: i64, tx
     Ok(())
 }
 
-pub async fn get_active_sessions_for_account(pool: &Pool, account_id: i64) -> ApiResult<Vec<Session>> {
-    let rows = sqlx::query_as::<_, Session>("SELECT * FROM sessions WHERE account_id=? AND is_active=1")
-        .bind(account_id)
-        .fetch_all(pool)
-        .await?;
+pub async fn get_active_sessions_for_account(
+    pool: &Pool,
+    account_id: i64,
+) -> ApiResult<Vec<Session>> {
+    let rows =
+        sqlx::query_as::<_, Session>("SELECT * FROM sessions WHERE account_id=? AND is_active=1")
+            .bind(account_id)
+            .fetch_all(pool)
+            .await?;
     Ok(rows)
 }
 
@@ -369,11 +400,13 @@ pub async fn get_active_webhooks(pool: &Pool) -> ApiResult<Vec<Webhook>> {
 // Auth
 pub async fn validate_api_token(pool: &Pool, token: &str) -> ApiResult<ApiToken> {
     let hash = crate::utils::crypto::sha256_hex(token);
-    let tok = sqlx::query_as::<_, ApiToken>("SELECT * FROM api_tokens WHERE token_hash=? AND is_active=1")
-        .bind(hash)
-        .fetch_optional(pool)
-        .await?
-        .ok_or(AppError::Unauthorized)?;
+    let tok = sqlx::query_as::<_, ApiToken>(
+        "SELECT * FROM api_tokens WHERE token_hash=? AND is_active=1",
+    )
+    .bind(hash)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::Unauthorized)?;
 
     let now = Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
     let _ = sqlx::query("UPDATE api_tokens SET last_used=? WHERE id=?")
@@ -385,7 +418,11 @@ pub async fn validate_api_token(pool: &Pool, token: &str) -> ApiResult<ApiToken>
     Ok(tok)
 }
 
-pub async fn list_bandwidth_history(pool: &Pool, account_id: i64, days: i64) -> ApiResult<Vec<BandwidthLog>> {
+pub async fn list_bandwidth_history(
+    pool: &Pool,
+    account_id: i64,
+    days: i64,
+) -> ApiResult<Vec<BandwidthLog>> {
     let rows = sqlx::query_as::<_, BandwidthLog>(
         "SELECT * FROM bandwidth_log WHERE account_id=? ORDER BY log_date DESC LIMIT ?",
     )
@@ -397,8 +434,10 @@ pub async fn list_bandwidth_history(pool: &Pool, account_id: i64, days: i64) -> 
 }
 
 pub async fn all_active_sessions(pool: &Pool) -> ApiResult<Vec<Session>> {
-    let rows = sqlx::query_as::<_, Session>("SELECT * FROM sessions WHERE is_active=1 ORDER BY connected_at DESC")
-        .fetch_all(pool)
-        .await?;
+    let rows = sqlx::query_as::<_, Session>(
+        "SELECT * FROM sessions WHERE is_active=1 ORDER BY connected_at DESC",
+    )
+    .fetch_all(pool)
+    .await?;
     Ok(rows)
 }

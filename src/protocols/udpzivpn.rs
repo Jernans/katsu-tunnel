@@ -38,15 +38,23 @@ async fn handle_udpgw_client(mut stream: tokio::net::TcpStream, peer: SocketAddr
     let t1 = tokio::spawn(async move {
         let mut len_buf = [0u8; 2];
         loop {
-            if reader.read_exact(&mut len_buf).await.is_err() { break; }
+            if reader.read_exact(&mut len_buf).await.is_err() {
+                break;
+            }
             let frame_len = u16::from_be_bytes(len_buf) as usize;
-            if frame_len == 0 || frame_len > 65535 { break; }
+            if frame_len == 0 || frame_len > 65535 {
+                break;
+            }
 
             let mut frame = vec![0u8; frame_len];
-            if reader.read_exact(&mut frame).await.is_err() { break; }
+            if reader.read_exact(&mut frame).await.is_err() {
+                break;
+            }
 
             // Parse destination (simplified IPv4 only)
-            if frame.len() < 8 { continue; }
+            if frame.len() < 8 {
+                continue;
+            }
             let dest_ip = std::net::Ipv4Addr::new(frame[2], frame[3], frame[4], frame[5]);
             let dest_port = u16::from_be_bytes([frame[6], frame[7]]);
             let payload = &frame[8..];
@@ -83,7 +91,9 @@ async fn handle_udpgw_client(mut stream: tokio::net::TcpStream, peer: SocketAddr
             packet.extend_from_slice(&len);
             packet.extend_from_slice(&frame);
 
-            if writer.write_all(&packet).await.is_err() { break; }
+            if writer.write_all(&packet).await.is_err() {
+                break;
+            }
         }
     });
 

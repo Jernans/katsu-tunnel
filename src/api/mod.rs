@@ -1,7 +1,7 @@
-pub mod auth;
 pub mod accounts;
-pub mod stats;
+pub mod auth;
 pub mod sessions;
+pub mod stats;
 pub mod webhooks;
 pub mod ws_proxy;
 
@@ -9,13 +9,13 @@ use crate::config::AppConfig;
 use crate::db::Pool;
 use crate::tracker::SessionTracker;
 use axum::{
-    Router,
-    routing::{delete, get, post, put, patch},
     middleware,
+    routing::{delete, get, patch, post, put},
+    Router,
 };
 use reqwest::Client;
 use std::sync::Arc;
-use tower_http::{cors::CorsLayer, trace::TraceLayer, compression::CompressionLayer};
+use tower_http::{compression::CompressionLayer, cors::CorsLayer, trace::TraceLayer};
 
 // ─────────────────────────────────────────────
 // AppState — shared across all handlers
@@ -49,7 +49,8 @@ impl AppState {
         tokio::spawn(async move {
             if let Ok(hooks) = crate::db::queries::get_active_webhooks(&pool).await {
                 for hook in hooks {
-                    let events: Vec<String> = serde_json::from_str(&hook.events).unwrap_or_default();
+                    let events: Vec<String> =
+                        serde_json::from_str(&hook.events).unwrap_or_default();
                     if !events.contains(&event) && !events.contains(&"*".to_string()) {
                         continue;
                     }
@@ -62,7 +63,8 @@ impl AppState {
                     let body_str = body.to_string();
                     let sig = crate::utils::crypto::hmac_sha256_hex(&hook.secret, &body_str);
 
-                    client.post(&hook.url)
+                    client
+                        .post(&hook.url)
                         .header("Content-Type", "application/json")
                         .header("X-KatsuTunnel-Signature", format!("sha256={}", sig))
                         .body(body_str)
@@ -84,7 +86,12 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/auth/token", post(auth::issue_jwt))
         // Accounts
         .route("/accounts", get(accounts::list).post(accounts::create))
-        .route("/accounts/:id", get(accounts::get_one).put(accounts::update).delete(accounts::remove))
+        .route(
+            "/accounts/:id",
+            get(accounts::get_one)
+                .put(accounts::update)
+                .delete(accounts::remove),
+        )
         .route("/accounts/:id/extend", post(accounts::extend))
         .route("/accounts/:id/reset-quota", post(accounts::reset_quota))
         .route("/accounts/:id/lock", post(accounts::lock))

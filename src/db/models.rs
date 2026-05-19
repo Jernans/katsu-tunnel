@@ -109,7 +109,7 @@ pub struct CreateAccountRequest {
     pub password: String,
     pub protocol: String,
     pub transport: Option<String>,
-    pub quota_gb: Option<f64>,    // GB, 0 = unlimited
+    pub quota_gb: Option<f64>, // GB, 0 = unlimited
     pub max_ip: Option<i64>,
     pub days: i64,
     pub note: Option<String>,

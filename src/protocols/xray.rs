@@ -2,7 +2,6 @@
 /// Supports: VMess, VLess, Trojan
 /// Transports: WS, gRPC, HTTP Upgrade, XHTTP
 /// Uses Xray API (gRPC) for zero-restart user add/remove
-
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -28,13 +27,14 @@ impl XrayManager {
     /// Add a user to the Xray inbound via API (zero restart)
     pub async fn add_user(
         &self,
-        transport: &str,    // ws | grpc | upgrade | xhttp
-        protocol: &str,     // vmess | vless | trojan
+        transport: &str, // ws | grpc | upgrade | xhttp
+        protocol: &str,  // vmess | vless | trojan
         uuid: &str,
         username: &str,
     ) -> Result<()> {
         let json_path = format!("{}/json/{}.json", self.config_dir, transport);
-        self.append_user_to_json(&json_path, uuid, username, protocol, transport).await?;
+        self.append_user_to_json(&json_path, uuid, username, protocol, transport)
+            .await?;
 
         info!("Xray user added: {} [{}/{}]", username, protocol, transport);
         Ok(())
@@ -67,7 +67,7 @@ impl XrayManager {
                 "email": username,
                 "level": 0
             })),
-            other => anyhow::bail!("Unknown protocol: {}", other)
+            other => anyhow::bail!("Unknown protocol: {}", other),
         }
     }
 
@@ -79,7 +79,8 @@ impl XrayManager {
         protocol: &str,
         transport: &str,
     ) -> Result<()> {
-        let content = fs::read_to_string(path).await
+        let content = fs::read_to_string(path)
+            .await
             .with_context(|| format!("Read Xray config {}", path))?;
 
         let mut config: Value = serde_json::from_str(&content)?;
@@ -89,10 +90,13 @@ impl XrayManager {
             let tag = format!("{}-{}", protocol, transport);
             for inbound in inbounds.iter_mut() {
                 if inbound["tag"].as_str() == Some(&tag) {
-                    let clients = inbound["settings"]["clients"].as_array_mut()
+                    let clients = inbound["settings"]["clients"]
+                        .as_array_mut()
                         .ok_or_else(|| anyhow::anyhow!("No clients array in {}", tag))?;
 
-                    clients.retain(|c| c["id"].as_str() != Some(uuid) && c["password"].as_str() != Some(uuid));
+                    clients.retain(|c| {
+                        c["id"].as_str() != Some(uuid) && c["password"].as_str() != Some(uuid)
+                    });
                     let client = self.build_api_client_entry(protocol, uuid, username)?;
                     clients.push(client);
 
@@ -120,13 +124,19 @@ impl XrayManager {
                 if let Some(clients) = inbound["settings"]["clients"].as_array_mut() {
                     let before = clients.len();
                     clients.retain(|c| {
-                        c["id"].as_str() != Some(uuid)
-                            && c["password"].as_str() != Some(uuid)
+                        c["id"].as_str() != Some(uuid) && c["password"].as_str() != Some(uuid)
                     });
                     if clients.len() < before {
                         let new_content = serde_json::to_string_pretty(&config)?;
                         fs::write(path, new_content).await?;
-                        self.soft_reload(path.rsplit('/').next().unwrap_or("ws").trim_end_matches(".json")).await.ok();
+                        self.soft_reload(
+                            path.rsplit('/')
+                                .next()
+                                .unwrap_or("ws")
+                                .trim_end_matches(".json"),
+                        )
+                        .await
+                        .ok();
                         return Ok(());
                     }
                 }
@@ -233,7 +243,13 @@ fn build_vless_inbound(tag: &str, port: u16, network: &str, path_or_svc: &str, s
     })
 }
 
-fn build_trojan_inbound(tag: &str, port: u16, network: &str, path_or_svc: &str, sni: &str) -> Value {
+fn build_trojan_inbound(
+    tag: &str,
+    port: u16,
+    network: &str,
+    path_or_svc: &str,
+    sni: &str,
+) -> Value {
     json!({
         "tag": tag,
         "port": port,
@@ -249,8 +265,10 @@ fn build_stream(network: &str, path_or_svc: &str, sni: &str) -> Value {
         "ws" => json!({ "wsSettings": { "path": path_or_svc, "headers": { "Host": sni } } }),
         "grpc" => json!({ "grpcSettings": { "serviceName": path_or_svc } }),
         "httpupgrade" => json!({ "httpupgradeSettings": { "path": path_or_svc, "host": sni } }),
-        "xhttp" => json!({ "xhttpSettings": { "path": path_or_svc, "host": sni, "mode": "stream-one" } }),
-        _ => json!({})
+        "xhttp" => {
+            json!({ "xhttpSettings": { "path": path_or_svc, "host": sni, "mode": "stream-one" } })
+        }
+        _ => json!({}),
     };
 
     let mut stream = json!({

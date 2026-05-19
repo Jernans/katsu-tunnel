@@ -47,12 +47,9 @@ async fn handle_ws(ws: WebSocket, target: String, client_ip: String) {
             match tcp_rx.read(&mut buf).await {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    if futures_util::SinkExt::send(
-                        &mut ws_tx,
-                        Message::Binary(buf[..n].to_vec()),
-                    )
-                    .await
-                    .is_err()
+                    if futures_util::SinkExt::send(&mut ws_tx, Message::Binary(buf[..n].to_vec()))
+                        .await
+                        .is_err()
                     {
                         break;
                     }

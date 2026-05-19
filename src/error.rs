@@ -47,19 +47,43 @@ impl IntoResponse for AppError {
         let (status, code, message) = match &self {
             AppError::Database(e) => {
                 tracing::error!("DB error: {e}");
-                (StatusCode::INTERNAL_SERVER_ERROR, "DB_ERROR", self.to_string())
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "DB_ERROR",
+                    self.to_string(),
+                )
             }
             AppError::NotFound(m) => (StatusCode::NOT_FOUND, "NOT_FOUND", m.clone()),
-            AppError::Unauthorized => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED", "Unauthorized".into()),
+            AppError::Unauthorized => (
+                StatusCode::UNAUTHORIZED,
+                "UNAUTHORIZED",
+                "Unauthorized".into(),
+            ),
             AppError::Forbidden(m) => (StatusCode::FORBIDDEN, "FORBIDDEN", m.clone()),
             AppError::BadRequest(m) => (StatusCode::BAD_REQUEST, "BAD_REQUEST", m.clone()),
             AppError::Conflict(m) => (StatusCode::CONFLICT, "CONFLICT", m.clone()),
-            AppError::QuotaExceeded => (StatusCode::PAYMENT_REQUIRED, "QUOTA_EXCEEDED", "Quota exceeded".into()),
-            AppError::AccountExpired => (StatusCode::FORBIDDEN, "ACCOUNT_EXPIRED", "Account expired".into()),
-            AppError::AccountLocked => (StatusCode::FORBIDDEN, "ACCOUNT_LOCKED", "Account locked".into()),
+            AppError::QuotaExceeded => (
+                StatusCode::PAYMENT_REQUIRED,
+                "QUOTA_EXCEEDED",
+                "Quota exceeded".into(),
+            ),
+            AppError::AccountExpired => (
+                StatusCode::FORBIDDEN,
+                "ACCOUNT_EXPIRED",
+                "Account expired".into(),
+            ),
+            AppError::AccountLocked => (
+                StatusCode::FORBIDDEN,
+                "ACCOUNT_LOCKED",
+                "Account locked".into(),
+            ),
             AppError::Internal(e) => {
                 tracing::error!("Internal error: {e}");
-                (StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Internal server error".into())
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "INTERNAL_ERROR",
+                    "Internal server error".into(),
+                )
             }
             AppError::Io(e) => {
                 tracing::error!("IO error: {e}");

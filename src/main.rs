@@ -1,26 +1,30 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use std::sync::Arc;
-use tracing::{info, error};
+use tracing::{error, info};
 use tracing_subscriber::{fmt, EnvFilter};
 
-mod db;
 mod api;
-mod protocols;
-mod manager;
-mod tracker;
-mod telegram;
-mod utils;
-mod dashboard;
 mod config;
+mod dashboard;
+mod db;
 mod error;
+mod manager;
+mod protocols;
+mod telegram;
+mod tracker;
+mod utils;
 
 pub use config::AppConfig;
 pub use error::AppError;
 
 /// KatsuTunnel — Production VPS Tunnel Management
 #[derive(Parser)]
-#[command(name = "katsu-tunnel", version = "1.0.0", about = "KatsuTunnel VPN Management")]
+#[command(
+    name = "katsu-tunnel",
+    version = "1.0.0",
+    about = "KatsuTunnel VPN Management"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
@@ -82,7 +86,10 @@ async fn main() -> Result<()> {
             println!("Token      : {}", token);
             println!("SHA256Hash : {}", hash);
             println!("\nAdd to DB:");
-            println!("INSERT INTO api_tokens(name,token_hash,role) VALUES('{}','{}','{}');", name, hash, role);
+            println!(
+                "INSERT INTO api_tokens(name,token_hash,role) VALUES('{}','{}','{}');",
+                name, hash, role
+            );
         }
         Commands::InitConfig => {
             println!("{}", AppConfig::example_toml());
@@ -141,7 +148,11 @@ async fn run_server(config_path: &str) -> Result<()> {
 
     let router = api::build_router(state.clone());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
-    axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>()).await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }

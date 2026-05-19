@@ -1,11 +1,14 @@
-use axum::{extract::{Path, State}, Json};
+use axum::{
+    extract::{Path, State},
+    Json,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
 use crate::api::AppState;
 use crate::db::models::Webhook;
-use crate::error::{AppError, ApiResult};
+use crate::error::{ApiResult, AppError};
 
 #[derive(Debug, Deserialize)]
 pub struct CreateWebhookRequest {
@@ -19,13 +22,18 @@ pub async fn list(State(state): State<Arc<AppState>>) -> ApiResult<Json<Value>> 
     let rows = sqlx::query_as::<_, Webhook>("SELECT * FROM webhooks ORDER BY id DESC")
         .fetch_all(&state.pool)
         .await?;
-    let data: Vec<Value> = rows.iter().map(|r| json!({
-        "id": r.id,
-        "url": r.url,
-        "events": r.events,
-        "is_active": r.is_active,
-        "created_at": r.created_at
-    })).collect();
+    let data: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.id,
+                "url": r.url,
+                "events": r.events,
+                "is_active": r.is_active,
+                "created_at": r.created_at
+            })
+        })
+        .collect();
     Ok(Json(json!({ "success": true, "data": data })))
 }
 
@@ -35,12 +43,13 @@ pub async fn create(
     Json(req): Json<CreateWebhookRequest>,
 ) -> ApiResult<Json<Value>> {
     let events = serde_json::to_string(&req.events).unwrap();
-    let id: i64 = sqlx::query_scalar("INSERT INTO webhooks(url, secret, events) VALUES(?,?,?) RETURNING id")
-        .bind(req.url)
-        .bind(req.secret)
-        .bind(events)
-        .fetch_one(&state.pool)
-        .await?;
+    let id: i64 =
+        sqlx::query_scalar("INSERT INTO webhooks(url, secret, events) VALUES(?,?,?) RETURNING id")
+            .bind(req.url)
+            .bind(req.secret)
+            .bind(events)
+            .fetch_one(&state.pool)
+            .await?;
     Ok(Json(json!({ "success": true, "id": id })))
 }
 
@@ -82,7 +91,9 @@ pub async fn billing_callback(
         "create" => {
             let create_req = crate::db::models::CreateAccountRequest {
                 username: req.username.clone(),
-                password: req.password.unwrap_or_else(|| crate::utils::crypto::generate_password(12)),
+                password: req
+                    .password
+                    .unwrap_or_else(|| crate::utils::crypto::generate_password(12)),
                 protocol: req.protocol.unwrap_or_else(|| "ssh".into()),
                 transport: req.transport,
                 quota_gb: req.quota_gb,
@@ -91,25 +102,30 @@ pub async fn billing_callback(
                 note: req.note,
             };
             let acc = crate::db::queries::create_account(&state.pool, &create_req).await?;
-            Ok(Json(json!({ "success": true, "action": "created", "id": acc.id })))
+            Ok(Json(
+                json!({ "success": true, "action": "created", "id": acc.id }),
+            ))
         }
         "extend" => {
-            let acc = crate::db::queries::get_account_by_username(&state.pool, &req.username).await?;
+            let acc =
+                crate::db::queries::get_account_by_username(&state.pool, &req.username).await?;
             let days = req.days.unwrap_or(30);
             crate::db::queries::extend_account(&state.pool, acc.id, days).await?;
             Ok(Json(json!({ "success": true, "action": "extended" })))
         }
         "delete" => {
-            let acc = crate::db::queries::get_account_by_username(&state.pool, &req.username).await?;
+            let acc =
+                crate::db::queries::get_account_by_username(&state.pool, &req.username).await?;
             state.tracker.kill_account_sessions(acc.id);
             crate::db::queries::delete_account(&state.pool, acc.id).await?;
             Ok(Json(json!({ "success": true, "action": "deleted" })))
         }
         "reset_quota" => {
-            let acc = crate::db::queries::get_account_by_username(&state.pool, &req.username).await?;
+            let acc =
+                crate::db::queries::get_account_by_username(&state.pool, &req.username).await?;
             crate::db::queries::reset_quota(&state.pool, acc.id).await?;
             Ok(Json(json!({ "success": true, "action": "quota_reset" })))
         }
-        other => Err(AppError::BadRequest(format!("Unknown action: {other}")))
+        other => Err(AppError::BadRequest(format!("Unknown action: {other}"))),
     }
 }
